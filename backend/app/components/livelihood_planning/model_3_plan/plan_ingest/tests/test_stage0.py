@@ -32,8 +32,11 @@ def test_docx_raw_check_allows_an_empty_folder(monkeypatch, tmp_path, capsys):
     assert "PASS docx_raw exists (0 DOCX files)" in capsys.readouterr().out
 
 
-def test_parser_keeps_only_stage_zero_commands():
+def test_parser_keeps_local_ingestion_commands():
     parser = run_ingest.build_parser()
 
     assert parser.parse_args(["init"]).command == "init"
     assert parser.parse_args(["doctor"]).command == "doctor"
+    assert parser.parse_args(["docx-to-json"]).command == "docx-to-json"
+    assert parser.parse_args(["validate"]).command == "validate"
+    assert parser.parse_args(["report"]).command == "report"

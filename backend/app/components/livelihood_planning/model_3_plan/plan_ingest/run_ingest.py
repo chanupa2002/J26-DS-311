@@ -4,21 +4,23 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
-from app.core.database import get_supabase
-from app.components.livelihood_planning.model_2_swot.gemini_client import (
-    create_gemini_client,
-)
-from app.components.livelihood_planning.model_2_swot.writer import (
-    _safe_exception_message,
-)
 from app.components.livelihood_planning.model_3_plan.plan_ingest import config
+from app.components.livelihood_planning.model_3_plan.plan_ingest.docx_to_json import (
+    SECTION_ORDER,
+    convert_all,
+)
+from app.components.livelihood_planning.model_3_plan.plan_ingest.validate import (
+    validate_all,
+)
 
 PACKAGE_IMPORTS = {"RapidFuzz": "rapidfuzz", "python-docx": "docx"}
 
@@ -106,80 +108,35 @@ def _check_template() -> bool:
     )
 
 
-def _check_gemini_text() -> bool:
-    try:
-        from google.genai import types
-
-        client = create_gemini_client()
-        response = client.models.generate_content(
-            model=config.gemini_text_model(),
-            contents="Reply with OK.",
-            config=types.GenerateContentConfig(
-                temperature=0,
-                max_output_tokens=8,
-            ),
-        )
-        passed = bool(str(response.text or "").strip())
-    except Exception as exception:
-        return _result(
-            "Gemini text call",
-            False,
-            "Check the key and GEMINI_TEXT_MODEL "
-            f"({type(exception).__name__}: "
-            f"{_safe_exception_message(exception)}).",
-        )
-    return _result("Gemini text call", passed, "Check GEMINI_TEXT_MODEL.")
-
-
-def _check_gemini_embedding() -> bool:
-    try:
-        from google.genai import types
-
-        client = create_gemini_client()
-        response = client.models.embed_content(
-            model=config.gemini_embed_model(),
-            contents="plan ingestion health check",
-            config=types.EmbedContentConfig(
-                task_type="RETRIEVAL_QUERY",
-                output_dimensionality=config.EMBEDDING_DIMENSIONS,
-            ),
-        )
-        values = response.embeddings[0].values
-        passed = len(values) == config.EMBEDDING_DIMENSIONS
-    except Exception as exception:
-        return _result(
-            "Gemini embedding call",
-            False,
-            "Check the key and GEMINI_EMBED_MODEL "
-            f"({type(exception).__name__}: "
-            f"{_safe_exception_message(exception)}).",
-        )
-    return _result(
-        "Gemini embedding call",
-        passed,
-        "The embedding response must contain 768 values.",
-    )
-
-
-def _check_supabase() -> bool:
-    try:
-        get_supabase().table("plan_documents").select("plan_id").limit(1).execute()
-    except Exception as exception:
-        return _result(
-            "Supabase and plan_documents table",
-            False,
-            "Run model_3_plan/sql/20261213_create_plan_documents.sql in Supabase "
-            f"and check shared credentials ({type(exception).__name__}).",
-        )
-    return _result("Supabase and plan_documents table", True)
-
-
 def _check_git_ignore() -> bool:
     passed = _is_ignored(config.DATA_LOCAL_DIR / "ignore-check.txt")
     return _result(
         "Model 3 data_local is ignored by git",
         passed,
         "Inspect model_3_plan/.gitignore.",
+    )
+
+
+def _check_json_raw_ignore() -> bool:
+    return _result(
+        "Model 3 json_raw is ignored by git",
+        _is_ignored(config.JSON_RAW_DIR / "ignore-check.json"),
+        "Inspect model_3_plan/.gitignore.",
+    )
+
+
+def _check_no_tracked_private_data() -> bool:
+    relative = config.DATA_LOCAL_DIR.relative_to(config.REPO_ROOT)
+    process = subprocess.run(
+        ["git", "-C", str(config.REPO_ROOT), "ls-files", str(relative)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return _result(
+        "no file under Model 3 data_local is tracked by git",
+        process.returncode == 0 and not process.stdout.strip(),
+        "Remove private data from the Git index without deleting local files.",
     )
 
 
@@ -199,10 +156,9 @@ def doctor() -> int:
         _check_environment(),
         _check_supabase_key_role(),
         _check_template(),
-        _check_gemini_text(),
-        _check_gemini_embedding(),
-        _check_supabase(),
         _check_git_ignore(),
+        _check_json_raw_ignore(),
+        _check_no_tracked_private_data(),
         _check_docx_raw(),
     ]
     return 0 if all(checks) else 1
@@ -213,7 +169,77 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init")
     commands.add_parser("doctor")
+    commands.add_parser("docx-to-json")
+    commands.add_parser("validate")
+    commands.add_parser("report")
     return parser
+
+
+def convert_command() -> int:
+    report = convert_all()
+    print(f"Plans read: {report['plans_read']}")
+    print(f"Structural issues: {len(report['structural_issues'])}")
+    for issue in report["structural_issues"]:
+        print(f"File {issue['file_order']} | section {issue['section']} | {issue['kind']}")
+    return 0
+
+
+def validate_command() -> int:
+    report = validate_all()
+    for plan in report["plans"]:
+        print(f"{plan['plan_id']}: {plan['status']}")
+        for issue in plan["hard_failures"]:
+            fields = ",".join(issue["fields"])
+            print(
+                f"{plan['plan_id']} | {issue['check']} | {fields} | "
+                f"expected={issue['expected']} | found={issue['found']}"
+            )
+        if plan["second_year_growth_pct"] is not None:
+            print(
+                f"{plan['plan_id']} | second_year_growth_pct | "
+                f"{plan['second_year_growth_pct']}"
+            )
+    return 0
+
+
+def report_command() -> int:
+    paths = sorted(config.JSON_RAW_DIR.glob("plan_*.json"))
+    section_counts = {section: Counter() for section in SECTION_ORDER}
+    for path in paths:
+        with path.open("r", encoding="utf-8") as stream:
+            plan = json.load(stream)
+        for section in SECTION_ORDER:
+            section_counts[section][plan.get("sections", {}).get(section, {}).get("status", "not_in_plan")] += 1
+    validation = {
+        "status_counts": {"pass": 0, "pass_with_notes": 0, "review": 0},
+        "hard_failure_counts": {},
+        "soft_note_counts": {},
+        "ratio_definitions": {},
+    }
+    if config.VALIDATION_REPORT_PATH.is_file():
+        with config.VALIDATION_REPORT_PATH.open("r", encoding="utf-8") as stream:
+            validation = json.load(stream)
+    print(f"Plans read: {len(paths)}")
+    for section in SECTION_ORDER:
+        counts = section_counts[section]
+        print(f"{section}: value={counts['value']} blank_in_plan={counts['blank_in_plan']} not_in_plan={counts['not_in_plan']}")
+    statuses = validation.get("status_counts", {})
+    print(
+        "Validation status: "
+        f"pass={statuses.get('pass', 0)} "
+        f"pass_with_notes={statuses.get('pass_with_notes', 0)} "
+        f"review={statuses.get('review', 0)}"
+    )
+    for check, count in sorted(validation.get("hard_failure_counts", {}).items()):
+        print(f"hard {check}: {count}")
+    for check, count in sorted(validation.get("soft_note_counts", {}).items()):
+        print(f"soft {check}: {count}")
+    for field, result in sorted(validation.get("ratio_definitions", {}).items()):
+        print(
+            f"ratio {field}: matches={result['matches']} "
+            f"compared={result['compared']} kept={result['kept']}"
+        )
+    return 0
 
 
 def main() -> int:
@@ -222,6 +248,12 @@ def main() -> int:
         return init_workspace()
     if args.command == "doctor":
         return doctor()
+    if args.command == "docx-to-json":
+        return convert_command()
+    if args.command == "validate":
+        return validate_command()
+    if args.command == "report":
+        return report_command()
     return 1
 
 

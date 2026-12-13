@@ -10,6 +10,8 @@
 | 2026-12-13 | All Model 3 work lives inside model_3_plan/ | Keeps Models 1 and 2 untouched |
 | 2026-12-14 | DOCX-only plan ingestion | Automatic page labelling on handwritten Sinhala phone photos with a local reader was not reliable: 18 of 42 plans kept fewer than 4 pages after five fix rounds, and costs and funds sections were found in only 16 to 19 plans. The old scan code was deleted. |
 | 2026-12-14 | Keep observed and completed data layers | `observed` contains real values and values derived from the form's own formulas and is used for evaluation, feasibility ranges, accuracy figures and sample counts. `completed` adds filled gaps only where a full-shape plan is needed. Each filled field records `derived`, `imputed` or `peer_fill`; peer fills also record source plan ID and similarity. At least 6 of 12 sections must be observed. Reports state the shares of observed, derived and filled fields. |
+| 2026-12-14 | Plans typed into the official form layout by the project owner | Full conversion happens first; private fields are removed by name afterwards. |
+| 2026-12-14 | Split validation into hard failures and soft notes | Only arithmetic failures set `review`; soft consistency notes use `pass_with_notes`, and second-year growth is numeric information only. |
 
 ## Differences from the proposal
 | Proposal | Now | Why |
