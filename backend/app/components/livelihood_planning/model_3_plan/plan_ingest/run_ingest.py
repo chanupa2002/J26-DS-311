@@ -4,42 +4,23 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import struct
 import subprocess
 import sys
-import time
-import zlib
 from pathlib import Path
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
 from app.core.database import get_supabase
-from app.components.livelihood_planning.model_3_plan.plan_ingest import config
 from app.components.livelihood_planning.model_2_swot.gemini_client import (
     create_gemini_client,
 )
 from app.components.livelihood_planning.model_2_swot.writer import (
     _safe_exception_message,
 )
+from app.components.livelihood_planning.model_3_plan.plan_ingest import config
 
-PACKAGE_IMPORTS = {
-    "PyMuPDF": "fitz",
-    "opencv-python-headless": "cv2",
-    "pytesseract": "pytesseract",
-    "RapidFuzz": "rapidfuzz",
-}
-
-VISION_TEST_TEXT = "TEST 123"
-VISION_RETRY_DELAYS = (1.0, 2.0, 4.0)
-VISION_GLYPHS = {
-    "T": ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
-    "E": ("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
-    "S": ("11111", "10000", "10000", "11111", "00001", "00001", "11111"),
-    "1": ("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
-    "2": ("11110", "00001", "00001", "11110", "10000", "10000", "11111"),
-    "3": ("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
-}
+PACKAGE_IMPORTS = {"RapidFuzz": "rapidfuzz", "python-docx": "docx"}
 
 
 def _result(name: str, passed: bool, next_step: str = "") -> bool:
@@ -49,46 +30,6 @@ def _result(name: str, passed: bool, next_step: str = "") -> bool:
         message += f" - {next_step}"
     print(message)
     return passed
-
-
-def _png_chunk(kind: bytes, data: bytes) -> bytes:
-    checksum = zlib.crc32(kind + data) & 0xFFFFFFFF
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", checksum)
-
-
-def _vision_test_image() -> bytes:
-    width, height, scale = 420, 100, 8
-    pixels = bytearray([255]) * (width * height * 3)
-    x_start, y_start = 18, 20
-
-    for character in VISION_TEST_TEXT:
-        if character == " ":
-            x_start += 4 * scale
-            continue
-        glyph = VISION_GLYPHS[character]
-        for row_index, row in enumerate(glyph):
-            for column_index, value in enumerate(row):
-                if value != "1":
-                    continue
-                for y_offset in range(scale):
-                    for x_offset in range(scale):
-                        x = x_start + column_index * scale + x_offset
-                        y = y_start + row_index * scale + y_offset
-                        position = (y * width + x) * 3
-                        pixels[position : position + 3] = b"\x00\x00\x00"
-        x_start += 6 * scale
-
-    rows = b"".join(
-        b"\x00" + pixels[row * width * 3 : (row + 1) * width * 3]
-        for row in range(height)
-    )
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + _png_chunk(b"IHDR", header)
-        + _png_chunk(b"IDAT", zlib.compress(rows))
-        + _png_chunk(b"IEND", b"")
-    )
 
 
 def _is_ignored(path: Path) -> bool:
@@ -134,27 +75,7 @@ def _check_packages() -> bool:
     return _result(
         "Python packages",
         not missing,
-        "Install backend/requirements.txt. Missing: "
-        + ", ".join(missing),
-    )
-
-
-def _check_tesseract() -> bool:
-    try:
-        import pytesseract
-
-        command = config.tesseract_cmd()
-        if command:
-            pytesseract.pytesseract.tesseract_cmd = command
-        pytesseract.get_tesseract_version()
-        languages = set(pytesseract.get_languages(config=""))
-        passed = {"sin", "eng"}.issubset(languages)
-    except Exception:
-        passed = False
-    return _result(
-        "Tesseract with Sinhala and English",
-        passed,
-        "Install Tesseract with Sinhala and set TESSERACT_CMD if it is not on PATH.",
+        "Install backend/requirements.txt. Missing: " + ", ".join(missing),
     )
 
 
@@ -240,63 +161,9 @@ def _check_gemini_embedding() -> bool:
     )
 
 
-def _check_gemini_vision() -> bool:
-    model = "not configured"
-    try:
-        from google.genai import types
-
-        model = config.gemini_vision_model()
-        client = create_gemini_client()
-        image = types.Part.from_bytes(
-            data=_vision_test_image(), mime_type="image/png"
-        )
-        for attempt in range(len(VISION_RETRY_DELAYS) + 1):
-            try:
-                response = client.models.generate_content(
-                    model=model,
-                    contents=[
-                        image,
-                        "Read the printed text in this image. Return only the text.",
-                    ],
-                    config=types.GenerateContentConfig(
-                        temperature=0,
-                        max_output_tokens=256,
-                    ),
-                )
-                break
-            except Exception as exception:
-                retryable = any(
-                    code in str(exception) for code in ("429", "503")
-                )
-                if not retryable or attempt >= len(VISION_RETRY_DELAYS):
-                    raise
-                time.sleep(VISION_RETRY_DELAYS[attempt])
-        recognized = "".join(
-            character
-            for character in str(response.text or "").upper()
-            if character.isalnum()
-        )
-        passed = "TEST123" in recognized
-    except Exception as exception:
-        return _result(
-            f"Gemini vision call ({model})",
-            False,
-            "Check the key and GEMINI_VISION_MODEL "
-            f"({type(exception).__name__}: "
-            f"{_safe_exception_message(exception)}).",
-        )
-    return _result(
-        f"Gemini vision call ({model})",
-        passed,
-        "The model did not return TEST 123.",
-    )
-
-
 def _check_supabase() -> bool:
     try:
-        get_supabase().table("plan_documents").select("plan_id").limit(
-            1
-        ).execute()
+        get_supabase().table("plan_documents").select("plan_id").limit(1).execute()
     except Exception as exception:
         return _result(
             "Supabase and plan_documents table",
@@ -316,32 +183,27 @@ def _check_git_ignore() -> bool:
     )
 
 
-def _check_scans() -> bool:
-    count = (
-        len(list(config.SCANS_RAW_DIR.glob("*.pdf")))
-        if config.SCANS_RAW_DIR.exists()
-        else 0
-    )
+def _check_docx_raw() -> bool:
+    exists = config.DOCX_RAW_DIR.is_dir()
+    count = len(list(config.DOCX_RAW_DIR.glob("*.docx"))) if exists else 0
     return _result(
-        f"scans_raw contains PDFs ({count} found)",
-        count > 0,
-        "Copy private PDF scans into data_local/scans_raw after setup.",
+        f"docx_raw exists ({count} DOCX files)",
+        exists,
+        "Run init to create data_local/docx_raw.",
     )
 
 
 def doctor() -> int:
     checks = [
         _check_packages(),
-        _check_tesseract(),
         _check_environment(),
         _check_supabase_key_role(),
         _check_template(),
         _check_gemini_text(),
         _check_gemini_embedding(),
-        _check_gemini_vision(),
         _check_supabase(),
         _check_git_ignore(),
-        _check_scans(),
+        _check_docx_raw(),
     ]
     return 0 if all(checks) else 1
 

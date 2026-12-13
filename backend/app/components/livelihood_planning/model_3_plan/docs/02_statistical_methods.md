@@ -1,6 +1,6 @@
 # 02 Statistical methods and equations
 
-Status values: planned, implemented, evaluated. Nothing here has been evaluated yet.
+Status values: planned, implemented, evaluated, not used. Nothing here has been evaluated yet.
 
 | ID | Method | Used in | Status |
 |---|---|---|---|
@@ -13,8 +13,9 @@ Status values: planned, implemented, evaluated. Nothing here has been evaluated 
 | S7 | Monte Carlo profit interval (optional) | M3.6 | planned |
 | S8 | Retrieval scoring | M3.5 | planned |
 | S9 | Item-name matching (cosine, clustering) | M3.1 canonicalise | planned |
-| S10 | Extraction accuracy | M3.1 accuracy | planned |
+| S10 | Extraction accuracy | M3.1 | not used (manual transcription) |
 | S11 | Evaluation statistics | M3.11 | planned |
+| S12 | Derive from form formulas, then impute, with observed and completed layers | M3.1 | planned |
 
 ## S1 Per-unit value
 x = plan figure / number of units. Lets small and large plans be compared.
@@ -54,13 +55,22 @@ cos(q, d) = (q . d) / (|q| |d|). Hybrid score by reciprocal rank fusion: RRF(d) 
 Embed English item names. Assign to the nearest seed category if cosine similarity >= threshold (start 0.75). Cluster the rest (agglomerative clustering, distance threshold) and review by hand. Report how many items matched a seed.
 
 ## S10 Extraction accuracy (M3.1)
-Hand-key numbers and tick boxes for about 5 plans. Accuracy = exact matches / fields. Wilson 95% interval:
-(p + z^2/(2n) +/- z*sqrt(p(1-p)/n + z^2/(4n^2))) / (1 + z^2/n), z = 1.96.
+Not used because plan values are manually transcribed into the structured DOCX.
 
 ## S11 Evaluation (M3.11)
 Leave-one-out: hold out each plan, build from the others. Compare retrieval-only baseline against retrieval + Gemini + engine.
 Measures: ROUGE-L F = (1+b^2) R P / (R + b^2 P), R = LCS/|reference|, P = LCS/|candidate|; wrong-number rate; totals-add-up rate; flag rate (Wilson interval); seconds per plan; officer rating.
 Test: Wilcoxon signed-rank on paired per-plan scores.
+
+## S12 Observed and completed layers (M3.1)
+First derive values supported by the official form formulas. Then fill remaining
+gaps only for workflows that require the full template shape. The observed layer
+contains entered and formula-derived values and is the only layer used for
+evaluation, feasibility ranges, accuracy figures and sample counts. The
+completed layer adds imputed and peer-filled values. Each filled value records
+its source; peer-filled values also record the source plan ID and similarity. A
+plan requires at least 6 of 12 observed template sections to enter the completed
+set.
 
 ## Limits
 About 30 plans over 9 livelihoods is thin; intervals will be wide. Ranges are plausibility checks, not proof that a figure is correct.

@@ -26,27 +26,12 @@ MIGRATION_PATH = MODEL_3_DIR / "sql" / "20261213_create_plan_documents.sql"
 REQUIREMENTS_PATH = BACKEND_DIR / "requirements.txt"
 
 DATA_LOCAL_DIR = MODEL_3_DIR / "data_local"
-SCANS_RAW_DIR = DATA_LOCAL_DIR / "scans_raw"
-SCANS_DIR = DATA_LOCAL_DIR / "scans"
-MASKED_DIR = DATA_LOCAL_DIR / "masked"
-OVERRIDES_DIR = DATA_LOCAL_DIR / "overrides"
+DOCX_RAW_DIR = DATA_LOCAL_DIR / "docx_raw"
 JSON_DIR = DATA_LOCAL_DIR / "json"
 TRUTH_DIR = DATA_LOCAL_DIR / "truth"
-PLANS_INDEX_PATH = DATA_LOCAL_DIR / "plans_index.csv"
 
-DATA_DIRECTORIES = (
-    SCANS_RAW_DIR,
-    SCANS_DIR,
-    MASKED_DIR,
-    OVERRIDES_DIR,
-    JSON_DIR,
-    TRUTH_DIR,
-)
+DATA_DIRECTORIES = (DOCX_RAW_DIR, JSON_DIR, TRUTH_DIR)
 
-RENDER_DPI = 200
-MAX_DESKEW_DEGREES = 15
-HEADING_MATCH_THRESHOLD = 78
-PASSES = 2
 SEED_THRESHOLD = 0.75
 DEFAULT_EMBED_MODEL = "gemini-embedding-001"
 EMBEDDING_DIMENSIONS = 768
@@ -90,19 +75,12 @@ def environment_values() -> dict[str, str]:
         "GEMINI_FALLBACK_MODELS": str(
             _project_env_value("GEMINI_FALLBACK_MODELS") or ""
         ),
-        "GEMINI_VISION_MODEL": str(
-            _project_env_value("GEMINI_VISION_MODEL") or ""
-        ),
         "GEMINI_EMBED_MODEL": str(
             _project_env_value("GEMINI_EMBED_MODEL") or ""
         ),
         "SUPABASE_URL": str(settings.supabase_url or ""),
         "SUPABASE_KEY": str(settings.supabase_key or ""),
     }
-
-
-def tesseract_cmd() -> str:
-    return str(_project_env_value("TESSERACT_CMD") or "")
 
 
 def gemini_text_model() -> str:
@@ -113,10 +91,3 @@ def gemini_embed_model() -> str:
     return str(
         _project_env_value("GEMINI_EMBED_MODEL", DEFAULT_EMBED_MODEL)
     )
-
-
-def gemini_vision_model() -> str:
-    value = _project_env_value("GEMINI_VISION_MODEL")
-    if not value:
-        raise RuntimeError("GEMINI_VISION_MODEL is not configured.")
-    return value

@@ -1,35 +1,58 @@
 # 03 M3.1 Plan ingestion
 
-Goal: turn each scanned Sinhala sample plan into one masked English JSON that follows template_schema.json. Gemini only reads and translates. Masking, mapping, item matching and checks are plain code and statistics.
+Goal: turn each manually typed English DOCX plan into structured JSON that
+follows `template_schema.json`. The conversion is deterministic and uses no AI.
 
-## Folder layout (inside model_3_plan)
-```
+## Input method
+
+- A fill-in DOCX template mirrors the sections and fields in
+  `template/template_schema.json`.
+- The project owner types each plan in English.
+- Names, NIC numbers, addresses, phone numbers, bank details, signatures and
+  other private identifiers are left out.
+- Completed DOCX files are placed in `data_local/docx_raw/`.
+- `data_local/` remains private and git-ignored.
+
+## Folder layout
+
+```text
 model_3_plan/
-  template/template_schema.json     single source of truth for the form structure
-  plan_ingest/                      code, requirements, tests
-  sql/                              plan_documents table
-  docs/                             this documentation
-  data_local/                       private, git-ignored: scans_raw/, scans/, masked/, json/, truth/, overrides/, plans_index.csv
+  template/template_schema.json
+  plan_ingest/
+  sql/20261213_create_plan_documents.sql
+  docs/
+  data_local/
+    docx_raw/
+    json/
+    truth/
 ```
 
-## Steps
-| Stage | Command | What it does | Status |
+## Pipeline
+
+| Stage | Operation | Purpose | Status |
 |---|---|---|---|
-| 0 | init, doctor | Setup and checks | Done (doctor still shows manual setup items) |
-| 1 | register, mask, approve | IDs, local masking, preview approval | Not built |
-| 2 | read | Gemini vision, two passes, English JSON | Not built |
-| 3 | map, validate | Map to schema, arithmetic and outlier checks | Not built |
-| 4 | canonicalise | Item names to standard categories | Not built |
-| 5 | accuracy, save | Accuracy figure, save masked JSON to Supabase | Not built |
+| 0 | `init`, `doctor` | Create private folders and verify setup | Done, except any doctor items reported as FAIL |
+| 1 | Prepare and fill DOCX template | Enter English plan fields without private identifiers | Planned |
+| 2 | `docx_to_json` | Convert DOCX fields to schema-shaped JSON without AI | Not built |
+| 3 | `validate` | Check required fields, types, totals and form formulas | Not built |
+| 4 | `canonicalise` | Standardise item and livelihood names | Not built |
+| 5 | `save` | Store validated plan JSON in `plan_documents` | Not built |
 
-## Privacy
-- Cover, title sheet, Part One, approvals pages are dropped. Fields 2.2, 2.3 and the 4.4 name/signature strip are blanked locally.
-- Only masked pages go to Gemini, and only after the plan is approved by hand.
-- Scans and JSON stay in data_local/ (git-ignored). Supabase gets masked JSON only.
-- Original filenames appear only in plans_index.csv.
+## Data layers
 
-## Results to record here (after the stages run)
-- Plans registered, plans masked, pages dropped.
-- Extraction accuracy with Wilson interval.
-- Hard issues found by validate, by type.
-- Items matched to seeds, items clustered.
+- `observed` contains real entered values and values derived from the form's own
+  formulas. It is used for evaluation, feasibility ranges, accuracy figures and
+  sample counts.
+- `completed` contains the observed layer plus filled gaps. It is used only when
+  a full-shape plan is required.
+- Every filled field records whether its source is `derived`, `imputed` or
+  `peer_fill`. A `peer_fill` also records the source plan ID and similarity.
+- A plan must have at least 6 of the 12 template sections observed before it can
+  join the completed set.
+
+## Validation and reporting
+
+Validation will check schema types, required sections and the official form
+formulas before saving. Reports will state the shares of observed, derived and
+filled fields. Private DOCX and JSON files remain under `data_local/`; Supabase
+receives only the validated structured record without private identifiers.

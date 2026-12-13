@@ -9,14 +9,14 @@ Takes the livelihood chosen by Model 1 and writes a draft business plan in the o
 - Stored data: sample business plans (chunks and numbers in Supabase), market prices (SUSTAIN data), feasibility ranges (an editable table).
 
 ## Outputs
-- All template sections in English (docx or PDF).
+- All template sections in English DOCX files.
 - Structured financial fields for the other components: set-up cost, monthly income, profit, payback.
 - "Check this figure" flags on values outside range.
 - Decision trail: which samples and numbers each section used.
 - Review status: draft until an officer confirms.
 
 ## Technologies
-- Gemini (text): section wording only. Gemini vision: reading and translating the sample plans (M3.1 only). Gemini embeddings and Supabase pgvector: retrieval.
+- Gemini text is used for section wording only. Gemini embeddings and Supabase pgvector support retrieval. M3.1 DOCX conversion uses no AI.
 - Python: financial engine, statistics (numpy, scipy), python-docx export. FastAPI endpoint called by services.py.
 - No model training. This replaces the LoRA step in the proposal (see 04).
 
@@ -27,7 +27,7 @@ structured input, fixed template sections, hybrid retrieval, numbers computed by
 ## Sub-components
 | # | Part | Input to output |
 |---|---|---|
-| M3.1 | Plan ingestion | Sinhala plan scans to masked English JSON |
+| M3.1 | Plan ingestion | Manually typed English DOCX to structured JSON |
 | M3.2 | Template schema | Official template to a field-level schema |
 | M3.3 | Plan knowledge base | Plan JSON to chunks, embeddings, Supabase table |
 | M3.4 | Feasibility reference | Plan figures to per-unit ranges per livelihood |
@@ -40,12 +40,12 @@ structured input, fixed template sections, hybrid retrieval, numbers computed by
 | M3.11 | Evaluation | Leave-one-out test against the baseline |
 
 ## Proposal promises that must hold
-- Output: a draft plan in the official template, grounded in about 30 approved sample plans.
+- Output: a draft plan in the official template, grounded in the reviewed sample plans.
 - A statistical feasibility check on the figures, with outliers flagged (FR9).
 - Evaluation on held-out plans: ROUGE-L must exceed the baseline "retrieval only, no fine-tuning"; report the feasibility flag rate.
 - Officer edit and override (FR10), review status (FR11), plan financials shared with other components (FR12), export in the official template (FR13).
 - Under 10 seconds for the whole cycle (recommend, SWOT, plan). Model 3 failure must not block Models 1 and 2.
-- Feasibility ranges as editable reference data. Identifiers masked.
+- Feasibility ranges as editable reference data. Private identifiers are excluded.
 
 ## Template structure (from the official form)
 Part 2: 2.1 sector, 2.4 objectives, 2.5 products, 2.6 SWOT, 2.7 workers, 2.8 resources, 2.9 planned purchases.

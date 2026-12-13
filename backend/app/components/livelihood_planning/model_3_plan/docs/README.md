@@ -14,7 +14,7 @@ This folder is the living record of Model 3 of the "Livelihood Recommendation an
 ## Status
 | Part | Status |
 |---|---|
-| M3.1 Plan ingestion | Stage 0 (setup) done. Stages 1 to 5 not built |
+| M3.1 Plan ingestion | DOCX-only Stage 0 ready; DOCX conversion, validation, canonicalisation and saving not built |
 | M3.2 Template schema | Done: model_3_plan/template/template_schema.json |
 | M3.3 Plan knowledge base | Not started |
 | M3.4 Feasibility reference | Not started |
@@ -27,5 +27,5 @@ This folder is the living record of Model 3 of the "Livelihood Recommendation an
 | M3.11 Evaluation | Not started |
 
 ## Rules for this folder
-- Keep it free of private data: no names, NIC numbers, addresses, bank details, scans or raw plan text.
+- Keep it free of private data: no names, NIC numbers, addresses, bank details, source documents or raw plan text.
 - Every number in a result file must come from a script output, with the script name.
