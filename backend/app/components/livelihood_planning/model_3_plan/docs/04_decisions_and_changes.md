@@ -1,6 +1,8 @@
 # 04 Decisions, changes and verification log
 
 ## Decisions
+
+- 2026-12-23: Derive the break-even block and used 4.2 total; keep typed values for comparison. Formula discrepancies are soft notes. Explicit plan/check acknowledgements in the private accepted-source-errors CSV move source failures to notes while preserving their numeric evidence.
 | Date | Decision | Reason |
 |---|---|---|
 | 2026-12-12 | Model 3 = retrieval + Gemini section writing + financial engine + checkers; no training | About 30 plans are too few to train on; numbers must be controlled |

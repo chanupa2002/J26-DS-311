@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import json
+import re
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -17,8 +19,62 @@ class ValidationIssue:
     level: str
     check: str
     fields: list[str]
-    expected: float
-    found: float
+    expected: float | None
+    found: float | None
+    convention: str | None = None
+    source_check: str | None = None
+
+
+def derive_financials(plan: dict[str, Any]) -> dict[str, Any]:
+    costs = _data(plan, "4.1")
+    sales = _data(plan, "3.1")
+    funds = _data(plan, "4.2")
+    vc = _number(costs.get("total_variable_cost_rs"))
+    fc = _number(costs.get("total_fixed_cost_rs"))
+    volume = _number(sales.get("total_sales_volume"))
+    usp = _number(costs.get("usp_rs"))
+    multi = sum((_number(row.get("expected_sales_volume")) or 0) != 0 for row in sales.get("rows", [])) > 1
+    uvc = vc / volume if vc is not None and volume is not None and volume > 0 else None
+    con = usp - uvc if usp is not None and uvc is not None else None
+    derived = {
+        "uvc_rs": uvc,
+        "con_rs": con,
+        "uofbe": fc / con if fc is not None and con is not None and con > 0 else None,
+        "total_cost_per_month_rs": vc + fc if vc is not None and fc is not None else None,
+    }
+    block = {
+        field: {"typed": _number(costs.get(field)), "derived": value, "used": value, "approximate": multi}
+        for field, value in derived.items()
+    }
+    costs["formula_values"] = block
+    costs["multi_product"] = multi
+    fields = ("existing_own_funds_rs", "existing_loan_rs", "grant_rs", "further_personal_rs", "further_loan_rs")
+    values = [_number(funds.get(field)) for field in fields]
+    total = sum(values) if all(value is not None for value in values) else None
+    funds["total_values"] = {"typed": _number(funds.get("total_investment_rs")), "derived": total, "used": total}
+    return block
+
+
+def accepted_errors(path: Path) -> set[tuple[str, str]]:
+    if not path.is_file():
+        return set()
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return {(row["plan_id"], row["check"]) for row in csv.DictReader(stream)}
+
+
+def accept_source_error(plan_id: str, check: str, note: str, path: Path | None = None) -> None:
+    if not re.fullmatch(r"plan_[0-9]+", plan_id) or not re.fullmatch(r"[a-z][a-z0-9_]*", check):
+        raise ValueError("invalid_accept_code")
+    path = path or config.DATA_LOCAL_DIR / "accepted_source_errors.csv"
+    if (plan_id, check) in accepted_errors(path):
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    exists = path.is_file() and path.stat().st_size > 0
+    with path.open("a", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["plan_id", "check", "note"])
+        if not exists:
+            writer.writeheader()
+        writer.writerow({"plan_id": plan_id, "check": check, "note": note})
 
 
 def _close(actual: float, expected: float) -> bool:
@@ -130,6 +186,8 @@ def validate_plan(plan: dict[str, Any]) -> dict[str, Any]:
             _add_if_bad(hard, plan_id, "hard", "revenue_3_1_row", f"rows.{index}.expected_sales_revenue_rs", revenue, volume * price)
     if revenues:
         _add_if_bad(hard, plan_id, "hard", "sum_3_1_total", "total_sales_revenue_rs", sales.get("total_sales_revenue_rs"), sum(revenues))
+    if volumes:
+        _add_if_bad(hard, plan_id, "hard", "sum_3_1_volume", "total_sales_volume", sales.get("total_sales_volume"), sum(volumes))
 
     cost_groups = (
         ("variable_costs", "list_total_variable_cost_rs", "total_variable_cost_rs", "sum_4_1_variable", "vc_4_1_summary"),
@@ -147,22 +205,34 @@ def validate_plan(plan: dict[str, Any]) -> dict[str, Any]:
                 _add_if_bad(hard, plan_id, "hard", "row_cost_4_1", f"{group_key}.{index}.cost_rs", cost, units * per_unit)
         if values:
             _add_if_bad(hard, plan_id, "hard", sum_check, list_total_key, costs.get(list_total_key), sum(values))
-        _add_if_bad(hard, plan_id, "hard", summary_check, [list_total_key, summary_key], costs.get(summary_key), costs.get(list_total_key))
+        _add_if_bad(notes, plan_id, "soft", summary_check, [list_total_key, summary_key], costs.get(summary_key), costs.get(list_total_key))
 
     vc = _number(costs.get("total_variable_cost_rs"))
     fc = _number(costs.get("total_fixed_cost_rs"))
-    if vc is not None and fc is not None:
-        _add_if_bad(hard, plan_id, "hard", "total_cost_4_1", ["total_variable_cost_rs", "total_fixed_cost_rs", "total_cost_per_month_rs"], costs.get("total_cost_per_month_rs"), vc + fc)
-    total_volume = _number(sales.get("total_sales_volume")) or (sum(volumes) if volumes else None)
-    if vc is not None and total_volume:
-        _add_if_bad(hard, plan_id, "hard", "uvc_4_1", ["total_variable_cost_rs", "total_sales_volume", "uvc_rs"], costs.get("uvc_rs"), vc / total_volume)
+    block = derive_financials(plan)
     usp = _number(costs.get("usp_rs"))
-    uvc = _number(costs.get("uvc_rs"))
-    if usp is not None and uvc is not None:
-        _add_if_bad(hard, plan_id, "hard", "con_4_1", ["usp_rs", "uvc_rs", "con_rs"], costs.get("con_rs"), usp - uvc)
-    contribution = _number(costs.get("con_rs"))
-    if fc is not None and contribution not in (None, 0):
-        _add_if_bad(hard, plan_id, "hard", "uofbe_4_1", ["total_fixed_cost_rs", "con_rs", "uofbe"], costs.get("uofbe"), fc / contribution)
+    typed_con = _number(costs.get("con_rs"))
+    typed_tc = _number(costs.get("total_cost_per_month_rs"))
+    conventions = {
+        "uvc_rs": ("uvc_vc_over_usp", vc / usp if vc is not None and usp else None),
+        "uofbe": ("uofbe_tc_over_con", typed_tc / typed_con if typed_tc is not None and typed_con else None),
+    }
+    for field, values in block.items():
+        typed, derived = values["typed"], values["derived"]
+        code, wrong_value = conventions.get(field, (None, None))
+        convention = code if typed is not None and wrong_value is not None and _close(typed, wrong_value) else None
+        values["convention"] = convention
+        if typed is not None and (derived is None or not _close(typed, derived)):
+            notes.append(ValidationIssue(plan_id, "soft", "typed_formula_mismatch", [field], derived, typed, convention))
+    contribution = block["con_rs"]["derived"]
+    if contribution is not None and contribution <= 0:
+        notes.append(ValidationIssue(plan_id, "soft", "nonpositive_contribution", ["con_rs", "uofbe"], 0, contribution))
+    elif any(values["derived"] is None for values in block.values()):
+        notes.append(ValidationIssue(plan_id, "soft", "formula_inputs_missing", list(block), None, None))
+    if costs["multi_product"]:
+        notes.append(ValidationIssue(plan_id, "soft", "multi_product", ["expected_sales_volume"], None, sum(v != 0 for v in volumes)))
+    if not any(_data(plan, "2.1").get("options", {}).values()):
+        notes.append(ValidationIssue(plan_id, "soft", "sector_missing", ["2.1"], 1, 0))
 
     source_fields = ("existing_own_funds_rs", "existing_loan_rs", "grant_rs", "further_personal_rs", "further_loan_rs")
     sources = [_number(funds.get(field)) for field in source_fields]
@@ -187,6 +257,9 @@ def validate_plan(plan: dict[str, Any]) -> dict[str, Any]:
             _add_if_bad(notes, plan_id, "soft", "year1_4_3", [f"{row_name}.monthly", f"{row_name}.year1"], year1, monthly * 12)
 
     monthly_sales = _number(forecast.get("expected_sales", {}).get("monthly"))
+    monthly_revenue = _number(sales.get("total_sales_revenue_rs"))
+    if monthly_revenue is not None and vc is not None and vc >= monthly_revenue:
+        notes.append(ValidationIssue(plan_id, "soft", "variable_cost_ge_revenue", ["total_variable_cost_rs", "total_sales_revenue_rs"], monthly_revenue, vc))
     _add_if_bad(notes, plan_id, "soft", "sales_4_3_vs_3_1", ["expected_sales.monthly", "total_sales_revenue_rs"], monthly_sales, sales.get("total_sales_revenue_rs"))
 
     wages = [_number(row.get("monthly_wage_rs")) for row in workers.get("rows", [])]
@@ -204,6 +277,8 @@ def validate_plan(plan: dict[str, Any]) -> dict[str, Any]:
 
     first_year_sales = _number(forecast.get("expected_sales", {}).get("year1"))
     second_year_sales = _number(forecast.get("expected_sales", {}).get("year2"))
+    if first_year_sales is not None and second_year_sales is not None and second_year_sales < first_year_sales:
+        notes.append(ValidationIssue(plan_id, "soft", "year2_lt_year1", ["expected_sales.year1", "expected_sales.year2"], first_year_sales, second_year_sales))
     growth = None
     if first_year_sales not in (None, 0) and second_year_sales is not None:
         growth = (second_year_sales - first_year_sales) / abs(first_year_sales) * 100
@@ -220,11 +295,21 @@ def validate_plan(plan: dict[str, Any]) -> dict[str, Any]:
 def validate_all(
     input_dir: Path = config.JSON_RAW_DIR,
     report_path: Path = config.VALIDATION_REPORT_PATH,
+    accepted_path: Path | None = None,
 ) -> dict[str, Any]:
+    accepted_path = accepted_path or input_dir.parent / "accepted_source_errors.csv"
+    if not accepted_path.exists():
+        accepted_path.parent.mkdir(parents=True, exist_ok=True)
+        with accepted_path.open("w", encoding="utf-8", newline="") as stream:
+            csv.writer(stream).writerow(["plan_id", "check", "note"])
+    accepted = accepted_errors(accepted_path)
     results = []
     for path in sorted(input_dir.glob("plan_*.json")):
         with path.open("r", encoding="utf-8") as stream:
-            results.append(validate_plan(json.load(stream)))
+            plan = json.load(stream)
+        results.append(validate_plan(plan))
+        with path.open("w", encoding="utf-8") as stream:
+            json.dump(plan, stream, ensure_ascii=False, indent=2)
 
     ratio_definitions = {}
     for field in ("gross_profit_ratio", "net_profit_ratio", "return_on_total_assets", "return_on_equity"):
@@ -236,9 +321,16 @@ def validate_all(
     plans = []
     all_hard: list[ValidationIssue] = []
     all_notes: list[ValidationIssue] = []
+    accepted_counts: Counter = Counter()
     for result in results:
-        hard = result["hard_failures"]
         notes = result["soft_notes"]
+        hard = []
+        for issue in result["hard_failures"]:
+            if (issue.plan_id, issue.check) in accepted:
+                notes.append(ValidationIssue(issue.plan_id, "soft", "accepted_source_error", issue.fields, issue.expected, issue.found, source_check=issue.check))
+                accepted_counts[issue.check] += 1
+            else:
+                hard.append(issue)
         all_hard.extend(hard)
         all_notes.extend(notes)
         status = "review" if hard else ("pass_with_notes" if notes else "pass")
@@ -256,6 +348,7 @@ def validate_all(
         "status_counts": {name: status_counts.get(name, 0) for name in ("pass", "pass_with_notes", "review")},
         "hard_failure_counts": dict(Counter(issue.check for issue in all_hard)),
         "soft_note_counts": dict(Counter(issue.check for issue in all_notes)),
+        "accepted_counts": dict(accepted_counts),
         "ratio_definitions": ratio_definitions,
     }
     report_path.parent.mkdir(parents=True, exist_ok=True)

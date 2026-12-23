@@ -19,6 +19,7 @@ from app.components.livelihood_planning.model_3_plan.plan_ingest.docx_to_json im
     convert_all,
 )
 from app.components.livelihood_planning.model_3_plan.plan_ingest.validate import (
+    accept_source_error,
     validate_all,
 )
 
@@ -172,6 +173,10 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("docx-to-json")
     commands.add_parser("validate")
     commands.add_parser("report")
+    accept = commands.add_parser("accept")
+    accept.add_argument("--plan", required=True)
+    accept.add_argument("--check", required=True)
+    accept.add_argument("--note", required=True)
     return parser
 
 
@@ -234,6 +239,12 @@ def report_command() -> int:
         print(f"hard {check}: {count}")
     for check, count in sorted(validation.get("soft_note_counts", {}).items()):
         print(f"soft {check}: {count}")
+    print(f"accepted_source_error: {sum(validation.get('accepted_counts', {}).values())}")
+    for check, count in sorted(validation.get("accepted_counts", {}).items()):
+        print(f"accepted_source_error {check}: {count}")
+    for check in ("typed_formula_mismatch", "sector_missing", "variable_cost_ge_revenue", "year2_lt_year1", "multi_product"):
+        ids = [p["plan_id"] for p in validation.get("plans", []) if any(n["check"] == check for n in p["soft_notes"])]
+        print(f"{check}: {len(ids)} " + " ".join(ids))
     for field, result in sorted(validation.get("ratio_definitions", {}).items()):
         print(
             f"ratio {field}: matches={result['matches']} "
@@ -254,6 +265,18 @@ def main() -> int:
         return validate_command()
     if args.command == "report":
         return report_command()
+    if args.command == "accept":
+        path = config.DATA_LOCAL_DIR / "accepted_source_errors.csv"
+        if not _is_ignored(path):
+            print("accepted_source_errors_not_ignored")
+            return 1
+        try:
+            accept_source_error(args.plan, args.check, args.note, path)
+        except ValueError:
+            print("invalid_accept_code")
+            return 1
+        print(f"{args.plan} {args.check} 1")
+        return 0
     return 1
 
 

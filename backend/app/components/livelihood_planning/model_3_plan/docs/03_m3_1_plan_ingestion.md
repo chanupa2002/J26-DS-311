@@ -75,7 +75,7 @@ Run from `backend/` with the existing virtual environment:
 ```
 
 The validator uses a tolerance of one rupee or 0.5%, whichever is larger. Hard
-checks cover row arithmetic, list and summary totals, unit economics, sales,
+checks cover row arithmetic, list totals, sales,
 resources, purchases, funds and profit/loss. A hard failure gives the plan
 `review`; otherwise it is `pass` or `pass_with_notes`.
 
@@ -84,6 +84,39 @@ annualisation, monthly sales consistency, salary consistency and typed 1.1
 ratios. Second-year sales growth is recorded as a number and is not a failure.
 Each hard failure stores its field names and numeric expected and found values
 in the private validation report.
+
+The break-even block is derived: UVC = VC / total sales volume from 3.1;
+CON = typed USP - derived UVC; UOFBE = FC / derived CON; TC = VC + FC.
+Non-positive contribution gives null UOFBE and a soft note. Missing inputs
+also give null derived values and a note. No typed formula is used in place
+of a derived result.
+
+Section 4.1 stores each formula in `formula_values` with `typed`, `derived`,
+`used` (always derived), `approximate`, and a nullable `convention` code.
+Original numeric fields retain the typed values. More than one non-zero-volume
+product sets `multi_product` and marks all four derived results approximate.
+Section 4.2 stores `total_values` with typed, derived, and used totals; the
+derived total requires all five source amounts.
+
+Typed formula differences are soft `typed_formula_mismatch` notes. Codes
+`uvc_vc_over_usp` and `uofbe_tc_over_con` identify known incorrect formulas
+only; they never select a used value. Other notes include `sector_missing`,
+`multi_product`, `variable_cost_ge_revenue`, and `year2_lt_year1`.
+The cost/revenue note compares monthly VC from 4.1 with total monthly revenue
+from 3.1, so a conflicting forecast cannot hide the warning.
+
+The private, git-ignored `data_local/accepted_source_errors.csv` has columns
+`plan_id,check,note`. To acknowledge a source error, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.components.livelihood_planning.model_3_plan.plan_ingest.run_ingest accept --plan plan_036 --check funds_4_2 --note "Reviewed source error"
+```
+
+Then rerun validate and report. Each listed plan/check pair moves its hard
+failures to `accepted_source_error` notes, retaining expected/found numbers and
+the source check. Free-text acceptance notes remain only in the private CSV.
+Unaccepted hard failures still give review. Otherwise notes give pass_with_notes,
+and no notes gives pass. Reports include accepted counts per original check.
 
 The typed 1.1 definitions tested are monthly gross profit / monthly sales,
 monthly net profit / monthly sales, first-year net profit / typed total assets,

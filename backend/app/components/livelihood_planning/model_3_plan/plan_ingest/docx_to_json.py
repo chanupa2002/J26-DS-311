@@ -283,15 +283,25 @@ def _resources(table: Any) -> tuple[dict[str, Any], list[Any]]:
     for raw in table.rows:
         cells = _cells(raw)
         joined = _key(" ".join(cells))
-        if "total value of assets" in joined or "total assets" in joined:
-            totals["total_assets_rs"] = next((_number(v) for v in reversed(cells) if _number(v) is not None), None)
-            continue
-        if "total value of liabilities" in joined or "total liabilities" in joined:
-            totals["total_liabilities_rs"] = next((_number(v) for v in reversed(cells) if _number(v) is not None), None)
+        has_asset_total = "total value of assets" in joined or "total assets" in joined
+        has_liability_total = "total value of liabilities" in joined or "total liabilities" in joined
+        if has_asset_total or has_liability_total:
+            if has_asset_total and has_liability_total:
+                totals["total_assets_rs"] = _number(cells[-2]) if len(cells) > 1 else _number(cells[-1])
+                totals["total_liabilities_rs"] = _number(cells[-1])
+            elif has_asset_total:
+                totals["total_assets_rs"] = next((_number(v) for v in reversed(cells) if _number(v) is not None), None)
+            else:
+                totals["total_liabilities_rs"] = next((_number(v) for v in reversed(cells) if _number(v) is not None), None)
             continue
         if not cells or _key(cells[0]) not in set("abcdefghijklmn"):
             continue
         rows.append({"row_code": _text(cells[0]), "resource_type": _text(cells[1] if len(cells) > 1 else ""), "asset_value_rs": _number(cells[-2] if len(cells) > 2 else ""), "liability_value_rs": _number(cells[-1] if len(cells) > 1 else "")})
+    if table.rows and (totals["total_assets_rs"] is None or totals["total_liabilities_rs"] is None):
+        final_cells = _cells(table.rows[-1])
+        if len(final_cells) >= 2 and _number(final_cells[-2]) is not None and _number(final_cells[-1]) is not None:
+            totals["total_assets_rs"] = _number(final_cells[-2])
+            totals["total_liabilities_rs"] = _number(final_cells[-1])
     return {"rows": rows, **totals}, []
 
 
@@ -621,6 +631,9 @@ def convert_all(
     for order, path, plan_id, file_hash in assignments:
         plan, plan_issues = _parse_document(path, plan_id, order)
         issues.extend(plan_issues)
+        from .validate import derive_financials
+
+        derive_financials(plan)
         with (output_dir / f"{plan_id}.json").open("w", encoding="utf-8") as stream:
             json.dump(plan, stream, ensure_ascii=False, indent=2)
         index_rows.append({"plan_id": plan_id, "file_hash": file_hash, "original_filename": path.name})
