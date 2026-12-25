@@ -2,6 +2,10 @@
 
 ## Decisions
 
+- 2026-12-25: Calibrate S9 thresholds separately by category from cached cosine distributions; apply a pairwise RapidFuzz/cosine guard and report fallback categories for review. Canonicalise requires cached embeddings and makes no API calls.
+
+- 2026-12-25: Implement S9 canonicalisation on clean JSON only, with cached semantic embeddings, separate category clusters and a private review CSV.
+
 - 2026-12-25: Mask raw JSON locally using private_fields, with district as the sole section 1.2 exception. Preserve derived values and validation status; refuse pattern matches before saving the clean copy.
 
 - 2026-12-23: Derive the break-even block and used 4.2 total; keep typed values for comparison. Formula discrepancies are soft notes. Explicit plan/check acknowledgements in the private accepted-source-errors CSV move source failures to notes while preserving their numeric evidence.
