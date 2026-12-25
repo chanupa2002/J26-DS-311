@@ -2,6 +2,8 @@
 
 ## Decisions
 
+- 2026-12-25: Upload only preflighted clean plans with plan_id upsert, observed layer, accepted check codes and read-back privacy verification. Keep acceptance notes local; report RLS/anon verification limits explicitly.
+
 - 2026-12-25: Calibrate S9 thresholds separately by category from cached cosine distributions; apply a pairwise RapidFuzz/cosine guard and report fallback categories for review. Canonicalise requires cached embeddings and makes no API calls.
 
 - 2026-12-25: Implement S9 canonicalisation on clean JSON only, with cached semantic embeddings, separate category clusters and a private review CSV.

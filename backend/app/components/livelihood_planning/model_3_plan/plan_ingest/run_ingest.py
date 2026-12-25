@@ -153,7 +153,13 @@ def _check_docx_raw() -> bool:
 
 def doctor() -> int:
     from .mask import check_clean
+    from .upload import database_checks
+    try:
+        count_ok = database_checks()["row_count_matches"]
+    except Exception:
+        count_ok = False
     checks = [
+        _result("plan_documents_row_count", count_ok),
         _result("clean_json_private_fields", check_clean()),
         _check_packages(),
         _check_environment(),
@@ -177,6 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("report")
     commands.add_parser("mask")
     commands.add_parser("canonicalise")
+    commands.add_parser("upload")
     accept = commands.add_parser("accept")
     accept.add_argument("--plan", required=True)
     accept.add_argument("--check", required=True)
@@ -259,6 +266,24 @@ def report_command() -> int:
 
 def main() -> int:
     args = build_parser().parse_args()
+    if args.command == "upload":
+        from .upload import upload_all, database_checks
+        try:
+            result = upload_all()
+            for failure in result["failures"]:
+                print(failure["plan_id"], *failure["patterns"])
+            for key in ("files_checked", "plans_checked", "rows_uploaded", "rows_in_table", "duplicates", "private_key_check", "uploaded_ids_present"):
+                if key in result:
+                    print(key, int(result[key]))
+            if result["failures"] or not result["rows_uploaded"]:
+                return 1
+            checks = database_checks()
+            print("rls", checks["rls"])
+            print("anon_read", checks["anon_read"])
+            return 0 if result["private_key_check"] and result["uploaded_ids_present"] else 1
+        except Exception:
+            print("upload_check_failed", 1)
+            return 1
     if args.command == "canonicalise":
         from .canonicalise import canonicalise_all
         if not all(_is_ignored(config.DATA_LOCAL_DIR / name) for name in ("embedding_cache.json", "item_clusters_review.csv")):
