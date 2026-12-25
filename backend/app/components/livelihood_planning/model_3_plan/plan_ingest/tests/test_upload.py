@@ -44,6 +44,9 @@ def write_plan(directory, pid):
         "4.1": {"data": {"formula_values": {"uvc_rs": {"used": 35}}}},
     }}
     (directory / (pid + ".json")).write_text(json.dumps(plan), encoding="utf-8")
+    raw_dir = directory.parent / "json_raw"
+    raw_dir.mkdir(exist_ok=True)
+    (raw_dir / (pid + ".json")).write_text(json.dumps(plan), encoding="utf-8")
     return plan
 
 

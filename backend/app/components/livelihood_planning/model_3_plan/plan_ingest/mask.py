@@ -6,16 +6,10 @@ from collections import Counter
 from pathlib import Path
 
 from . import config
+from ..privacy import tokens, load_profiles, scrub, scan_document
 
 DISTRICT = "sections.1.2.data.district"
 PROVENANCE = {"original_filename", "original_file_name", "filename", "file_hash", "docx_index"}
-
-
-def tokens(path):
-    match = re.fullmatch(r"sections\.(\d+(?:\.\d+)?)\.(.+)", path)
-    if not match:
-        raise ValueError("private_schema_invalid")
-    return ["sections", match[1], *match[2].split(".")]
 
 
 def remove(node, parts):
@@ -106,6 +100,18 @@ def check_clean(directory=None, schema_path=None):
         return False
 
 
+def check_leaks(directory=None, schema_path=None, raw_dir=None):
+    directory = directory or config.JSON_DIR
+    try:
+        fields = json.loads((schema_path or config.TEMPLATE_SCHEMA_PATH).read_text(encoding="utf-8"))["private_fields"]
+        plans = [(p.stem, json.loads(p.read_text(encoding="utf-8"))) for p in sorted(directory.glob("plan_*.json"))
+                 if re.fullmatch(r"plan_\d+", p.stem)]
+        profiles = load_profiles(raw_dir or config.JSON_RAW_DIR, fields, plans)
+        return directory.is_dir() and all(not scan_document(plan, profiles[pid]) for pid, plan in plans)
+    except (ValueError, OSError, KeyError, TypeError):
+        return False
+
+
 def mask_all(input_dir=None, output_dir=None, schema_path=None):
     input_dir = input_dir or config.JSON_RAW_DIR
     output_dir = output_dir or config.JSON_DIR
@@ -126,6 +132,10 @@ def mask_all(input_dir=None, output_dir=None, schema_path=None):
             old.unlink()
     report = {"plans_read": 0, "plans_saved": 0, "plans_refused": [], "fields_removed_per_section": {}}
     counts = Counter()
+    paths = [p for p in sorted(input_dir.glob("plan_*.json")) if re.fullmatch(r"plan_\d+", p.stem)]
+    plans = [(p.stem, json.loads(p.read_text(encoding="utf-8"))) for p in paths]
+    profiles = load_profiles(input_dir, fields, plans)
+    redacted_fields, redacted_rules = Counter(), Counter()
     for path in sorted(input_dir.glob("plan_*.json")):
         if not re.fullmatch(r"plan_\d+", path.stem):
             continue
@@ -137,7 +147,13 @@ def mask_all(input_dir=None, output_dir=None, schema_path=None):
             counts.update(removed)
             clean["plan_id"] = pid
             clean["validation_status"] = statuses.get(pid, plan.get("validation_status"))
+            identifier_flags = scan(clean) | {rule for _, rule in scan_document(clean, profiles[pid]) if rule in {"number_pattern", "email"}}
+            clean, field_counts, rule_counts = scrub(clean, profiles[pid])
+            redacted_fields.update(field_counts)
+            redacted_rules.update(rule_counts)
             flags = scan(clean)
+            flags.update(identifier_flags)
+            flags.update(rule for _, rule in scan_document(clean, profiles[pid]))
             if clean["validation_status"] not in {"pass", "pass_with_notes", "review"}:
                 flags.add("validation_status_missing")
             if flags:
@@ -148,5 +164,7 @@ def mask_all(input_dir=None, output_dir=None, schema_path=None):
         except (ValueError, TypeError, KeyError):
             report["plans_refused"].append({"plan_id": pid, "patterns": ["invalid_plan"]})
     report["fields_removed_per_section"] = dict(counts)
+    report["redactions_per_field"] = dict(redacted_fields)
+    report["redactions_per_rule"] = dict(redacted_rules)
     (output_dir / "mask_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report

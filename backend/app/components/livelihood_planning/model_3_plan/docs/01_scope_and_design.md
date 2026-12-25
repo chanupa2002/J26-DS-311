@@ -30,6 +30,12 @@ structured input, fixed template sections, hybrid retrieval, numbers computed by
 | M3.1 | Plan ingestion | Manually typed English DOCX to structured JSON |
 | M3.2 | Template schema | Official template to a field-level schema |
 | M3.3 | Plan knowledge base | Plan JSON to chunks, embeddings, Supabase table |
+
+M3.3 is implemented as the manual plan_kb CLI. Text chunks come only from clean
+JSON. Raw JSON is read locally only to collect private words for leak checks.
+Plan text is sent to the embedding API only after the leak check. Refused chunks
+stay local and only their plan ID, section and reason codes are recorded.
+The plan_chunks SQL is prepared for manual application; build never uploads.
 | M3.4 | Feasibility reference | Plan figures to per-unit ranges per livelihood |
 | M3.5 | Retriever | Section and livelihood to best sample chunks |
 | M3.6 | Financial engine | Profile, ranges, prices to numbers table |

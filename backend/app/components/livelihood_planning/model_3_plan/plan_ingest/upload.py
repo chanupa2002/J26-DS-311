@@ -5,6 +5,7 @@ import re
 
 from . import config
 from .mask import clean_plan, scan
+from ..privacy import load_profiles, scan_document
 
 
 def plan_files(directory):
@@ -37,6 +38,8 @@ def upload_all(directory=None, client=None, schema_path=None, accepted_path=None
     fields = json.loads(schema_path.read_text(encoding="utf-8"))["private_fields"]
     failures, documents = [], []
     paths = plan_files(directory)
+    plans = [(p.stem, json.loads(p.read_text(encoding="utf-8"))) for p in paths]
+    profiles = load_profiles(directory.parent / "json_raw", fields, plans)
     # Scan reports as well, but upload only plan_NNN files.
     for path in sorted(directory.glob("*.json")):
         pid = path.stem if re.fullmatch(r"plan_\d+", path.stem) else "report"
@@ -44,6 +47,7 @@ def upload_all(directory=None, client=None, schema_path=None, accepted_path=None
             document = json.loads(path.read_text(encoding="utf-8"))
             flags = safety(document, fields)
             if path in paths:
+                flags.update(rule for _, rule in scan_document(document, profiles[pid]))
                 if document.get("plan_id") != pid:
                     flags.add("plan_id_mismatch")
                 if document.get("validation_status") not in {"pass", "pass_with_notes", "review"}:
@@ -82,6 +86,7 @@ def upload_all(directory=None, client=None, schema_path=None, accepted_path=None
     result.update(rows_in_table=len(saved), duplicates=len(ids) - len(set(ids)),
                   private_key_check=all(not safety(row["data"], fields) for row in saved),
                   uploaded_ids_present=set(p["plan_id"] for p in documents).issubset(ids))
+    result["leak_hits"] = sum(len(scan_document(row["data"], profiles[row["plan_id"]])) for row in saved)
     return result
 
 
