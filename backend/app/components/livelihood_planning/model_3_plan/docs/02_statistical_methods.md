@@ -12,7 +12,7 @@ Status values: planned, implemented, evaluated, not used. Nothing here has been 
 | S6 | Financial formulas (from the form) | M3.6, M3.1 validate | planned |
 | S7 | Monte Carlo profit interval (optional) | M3.6 | planned |
 | S8 | Retrieval scoring | M3.5 | planned |
-| S9 | Item-name matching (cosine, clustering) | M3.1 canonicalise | planned |
+| S9 | Item-name matching (cosine, clustering) | M3.1 canonicalise | implemented |
 | S10 | Extraction accuracy | M3.1 | not used (manual transcription) |
 | S11 | Evaluation statistics | M3.11 | planned |
 | S12 | Derive from form formulas, then impute, with observed and completed layers | M3.1 | planned |
@@ -52,7 +52,23 @@ For b = 1..B (B = 1000): draw P_b, V_b, Q_b from triangular distributions built 
 cos(q, d) = (q . d) / (|q| |d|). Hybrid score by reciprocal rank fusion: RRF(d) = sum over rankings of 1 / (60 + rank). Quality: Hit@k and MRR = (1/N) * sum 1/rank_i.
 
 ## S9 Item-name matching (M3.1)
-Embed English item names. Assign to the nearest seed category if cosine similarity >= threshold (start 0.75). Cluster the rest (agglomerative clustering, distance threshold) and review by hand. Report how many items matched a seed.
+
+Thresholds are calibrated per category from cached embeddings rather than fixed
+at 0.75. Gemini similarities for short names are compressed high. The sweep is
+0.80 to 0.96 in steps of 0.02. Choose the lowest value with largest cluster at
+most 15% of unique names and singletons at most 70% of clusters. If none passes,
+choose the smallest largest cluster (lowest threshold on ties) and mark needs review.
+Per-category settings and the sweep live in plan_ingest/config.py; None means
+automatic calibration. Calibration uses unguarded average-linkage clusters.
+Final merges require every cross-cluster pair to meet the cosine threshold and
+either token_set_ratio >= 60 or cosine >= threshold + 0.03. Among eligible pairs,
+merge clusters with the highest average cosine. This prevents indirect bypass
+of the pair guard. guard_blocked counts eligible cosine pairs rejected by text;
+guard_prevented_cluster_merges reports the increase in final cluster count.
+The report includes all percentiles, sweep results, thresholds and review flags.
+Embed English item names and cluster separately within their source categories.
+Use the calibrated thresholds and pair guard above, then review the private CSV.
+No seed-name assignment is performed.
 
 ## S10 Extraction accuracy (M3.1)
 Not used because plan values are manually transcribed into the structured DOCX.

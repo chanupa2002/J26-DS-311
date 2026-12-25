@@ -66,6 +66,21 @@ issue kind. Stable plan IDs and original file names are kept only in the private
 
 ## Commands
 
+After masking, run `run_ingest canonicalise`. It reads only clean plan JSON.
+Variable costs, fixed costs, products and assets cluster separately using
+768-dimensional gemini-embedding-001 semantic-similarity embeddings, L2
+normalisation, cosine distance and average-linkage agglomeration at similarity
+the category threshold calibrated by the sweep in S9. The final pair guard also
+requires token_set_ratio >= 60 unless cosine exceeds that threshold by 0.03.
+Names are lowercased and stripped of numbers, units and punctuation.
+The most frequent normalised member names each cluster; ties prefer shortest,
+then alphabetical order. Original text stays intact beside canonical_name.
+Embeddings are cached across categories and reruns in the private
+data_local/embedding_cache.json. The private item_clusters_review.csv contains
+original members and cosine ranges for local review; canonical_report.json
+contains category counts only. Cluster sizes count unique normalised members.
+Clusters with minimum pairwise similarity below 0.80 are flagged for review.
+
 Run `run_ingest mask` after validation to rebuild `data_local/json/`.
 The command removes the schema's private paths, retaining only district in
 section 1.2 (an explicit exception to the private-field list). It removes

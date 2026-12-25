@@ -37,6 +37,8 @@ VALIDATION_REPORT_PATH = JSON_RAW_DIR / "validation_report.json"
 DATA_DIRECTORIES = (DOCX_RAW_DIR, JSON_RAW_DIR, JSON_DIR, TRUTH_DIR)
 
 SEED_THRESHOLD = 0.75
+CANONICAL_THRESHOLD_SWEEP = (0.80, 0.82, 0.84, 0.86, 0.88, 0.90, 0.92, 0.94, 0.96)
+CANONICAL_THRESHOLDS = {"variable_cost": None, "fixed_cost": None, "product": None, "asset": None}
 DEFAULT_EMBED_MODEL = "gemini-embedding-001"
 EMBEDDING_DIMENSIONS = 768
 

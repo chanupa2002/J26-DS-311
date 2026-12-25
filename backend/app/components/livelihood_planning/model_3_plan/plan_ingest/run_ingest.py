@@ -176,6 +176,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("validate")
     commands.add_parser("report")
     commands.add_parser("mask")
+    commands.add_parser("canonicalise")
     accept = commands.add_parser("accept")
     accept.add_argument("--plan", required=True)
     accept.add_argument("--check", required=True)
@@ -258,6 +259,24 @@ def report_command() -> int:
 
 def main() -> int:
     args = build_parser().parse_args()
+    if args.command == "canonicalise":
+        from .canonicalise import canonicalise_all
+        if not all(_is_ignored(config.DATA_LOCAL_DIR / name) for name in ("embedding_cache.json", "item_clusters_review.csv")):
+            print("canonical_private_paths 0")
+            return 1
+        try:
+            report, calls = canonicalise_all(cache_only=True)
+        except RuntimeError:
+            print("embedding_failed 1")
+            return 1
+        for category, counts in report.items():
+            print(category, *counts["distribution"])
+            for row in counts["sweep"]:
+                print(category, row["threshold"], row["clusters"], row["single_member_clusters"], row["largest_cluster"])
+            print(category, counts["threshold"], int(counts["needs_review"]), counts["items"], counts["unique_names"],
+                  counts["clusters"], counts["single_member_clusters"], counts["largest_cluster"], counts["guard_blocked"])
+        print("embedding_api_calls", calls)
+        return 0
     if args.command == "mask":
         from .mask import mask_all
         report = mask_all()
