@@ -1,0 +1,360 @@
+{
+  "schema_version": "1.0",
+  "source": "Community Empowerment Programme - Business Plan Template (English edition)",
+  "excluded_pii": [
+    "cover",
+    "title_sheet",
+    "1.2",
+    "2.2",
+    "2.3",
+    "4.4",
+    "5"
+  ],
+  "private_fields": [
+    "sections.1.2.data.entrepreneur_full_name",
+    "sections.1.2.data.permanent_address",
+    "sections.1.2.data.district",
+    "sections.1.2.data.divisional_secretariat",
+    "sections.1.2.data.grama_niladhari_division",
+    "sections.1.2.data.nic_number",
+    "sections.1.2.data.aswesuma_household_number",
+    "sections.1.2.data.telephone",
+    "sections.1.2.data.samurdhi_bank_customer_id",
+    "sections.1.2.data.member_savings_account_number",
+    "sections.1.2.data.bank_account_holder_name",
+    "sections.1.2.data.bank_name_and_number",
+    "sections.1.2.data.bank_branch_and_number",
+    "sections.1.2.data.bank_account_number",
+    "sections.1.2.extras",
+    "sections.2.2.data.business_name",
+    "sections.2.2.data.business_registration_number",
+    "sections.2.2.data.business_registration_date",
+    "sections.2.2.data.planned_registration_date",
+    "sections.2.2.extras",
+    "sections.2.3.data.business_address",
+    "sections.2.3.extras",
+    "sections.4.4.data.certifier_name",
+    "sections.4.4.data.certifier_signature",
+    "sections.4.4.data.certification_date",
+    "sections.4.4.extras",
+    "sections.5.data.rows[].name",
+    "sections.5.data.rows[].signature",
+    "sections.5.data.rows[].mobile",
+    "sections.5.extras"
+  ],
+  "page_types": {
+    "part2": [
+      "2.1",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9"
+    ],
+    "part3": [
+      "3.1",
+      "3.2"
+    ],
+    "part4": [
+      "4.1",
+      "4.2",
+      "4.3"
+    ]
+  },
+  "canonical_seeds": {
+    "cost_items": [
+      "raw_materials",
+      "labour",
+      "electricity",
+      "water",
+      "packaging",
+      "marketing",
+      "transport",
+      "rent",
+      "insurance",
+      "loan_interest",
+      "repairs_maintenance",
+      "other"
+    ],
+    "resources": [
+      "land",
+      "buildings",
+      "machinery_tools",
+      "vehicles",
+      "stock_inventory",
+      "receivables",
+      "livestock_or_plants",
+      "cash",
+      "other"
+    ],
+    "workers": [
+      "owner",
+      "spouse",
+      "family_member",
+      "hired_worker",
+      "other"
+    ]
+  },
+  "sections": {
+    "2.1": {
+      "name": "sector",
+      "type": "single_choice",
+      "options": [
+        "agriculture",
+        "livestock",
+        "fisheries",
+        "manufacturing",
+        "services",
+        "other"
+      ],
+      "other_text": true
+    },
+    "2.4": {
+      "name": "objectives",
+      "type": "multi_choice",
+      "options": {
+        "o1": "Household income not sufficient, need to earn more for basic needs",
+        "o2": "Want to earn own money and support family",
+        "o3": "Was engaged in this business in the past, want to try again",
+        "o4": "Currently engaged in this business and want to grow it",
+        "o5": "Relative/friend engaged in similar business and willing to help",
+        "o6": "Have specific skills/training but no opportunity to start",
+        "o7": "Make productive use of resources I have access to",
+        "o8": "Become a role model for children/community",
+        "o9": "Other"
+      },
+      "text_fields": {
+        "o6": "skills_text",
+        "o7": "resources_text",
+        "o9": "other_text"
+      }
+    },
+    "2.5": {
+      "name": "products_services",
+      "type": "table",
+      "max_rows": 5,
+      "columns": {
+        "product_or_service": "text",
+        "description": "text"
+      },
+      "canonical": null
+    },
+    "2.6": {
+      "name": "swot",
+      "type": "lists",
+      "lists": [
+        "strengths",
+        "weaknesses",
+        "opportunities",
+        "threats"
+      ],
+      "item_type": "text"
+    },
+    "2.7": {
+      "name": "workers",
+      "type": "table",
+      "max_rows": 4,
+      "columns": {
+        "who": "text",
+        "nature_of_activity": "text",
+        "monthly_wage_rs": "number"
+      },
+      "totals": {
+        "total_monthly_wage_rs": "sum:monthly_wage_rs"
+      },
+      "canonical": {
+        "column": "who",
+        "seeds": "workers"
+      }
+    },
+    "2.8": {
+      "name": "existing_resources",
+      "type": "table",
+      "row_codes": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n"
+      ],
+      "row_notes": {
+        "k": "loan balance for the above resources",
+        "n": "owner's capital investment"
+      },
+      "columns": {
+        "row_code": "text",
+        "resource_type": "text",
+        "asset_value_rs": "number",
+        "liability_value_rs": "number"
+      },
+      "totals": {
+        "total_assets_rs": "sum:asset_value_rs",
+        "total_liabilities_rs": "sum:liability_value_rs"
+      },
+      "canonical": {
+        "column": "resource_type",
+        "seeds": "resources"
+      }
+    },
+    "2.9": {
+      "name": "planned_purchases",
+      "type": "groups",
+      "groups": {
+        "g1": "Assets to be purchased using the grant",
+        "g2": "Purchases using family savings",
+        "g3": "Purchases using a loan from a financial institution"
+      },
+      "columns": {
+        "item": "text",
+        "quantity": "number",
+        "cost_rs": "number"
+      },
+      "totals": {
+        "subtotal_rs": "sum:cost_rs per group",
+        "total_rs": "sum of subtotals"
+      },
+      "canonical": {
+        "column": "item",
+        "seeds": "resources"
+      }
+    },
+    "3.1": {
+      "name": "sales_plan",
+      "type": "table",
+      "max_rows": 6,
+      "columns": {
+        "product_or_service": "text",
+        "buyers": "text",
+        "how_reach_buyers": "text",
+        "expected_sales_volume": "number",
+        "selling_price_rs": "number",
+        "expected_sales_revenue_rs": "number"
+      },
+      "totals": {
+        "total_sales_volume": "sum:expected_sales_volume",
+        "total_sales_revenue_rs": "sum:expected_sales_revenue_rs"
+      },
+      "extra_fields": {
+        "assumptions": "text"
+      }
+    },
+    "3.2": {
+      "name": "marketing",
+      "type": "texts",
+      "fields": [
+        "product_or_service",
+        "pricing",
+        "delivery_method",
+        "advertisements",
+        "personal_promotion",
+        "sales_promotion"
+      ]
+    },
+    "4.1": {
+      "name": "monthly_costs",
+      "type": "cost_table",
+      "variable_max_rows": 11,
+      "fixed_max_rows": 9,
+      "columns": {
+        "item": "text",
+        "units": "number",
+        "cost_per_unit_rs": "number",
+        "cost_rs": "number"
+      },
+      "totals": {
+        "total_variable_cost_rs": "number",
+        "total_fixed_cost_rs": "number",
+        "total_cost_per_month_rs": "number"
+      },
+      "unit_economics": {
+        "usp_rs": "number",
+        "uvc_rs": "number",
+        "con_rs": "number",
+        "uofbe": "number"
+      },
+      "extra_fields": {
+        "assumptions": "list of text"
+      },
+      "canonical": {
+        "column": "item",
+        "seeds": "cost_items"
+      }
+    },
+    "4.2": {
+      "name": "source_of_funds",
+      "type": "numbers",
+      "fields": [
+        "existing_own_funds_rs",
+        "existing_loan_rs",
+        "grant_rs",
+        "further_personal_rs",
+        "further_loan_rs",
+        "total_investment_rs"
+      ]
+    },
+    "4.3": {
+      "name": "profit_loss_forecast",
+      "type": "grid",
+      "rows": [
+        "expected_sales",
+        "variable_cost",
+        "gross_profit",
+        "fixed_costs",
+        "net_profit"
+      ],
+      "columns": [
+        "monthly",
+        "year1",
+        "year2"
+      ],
+      "extra_fields": {
+        "assumptions": "text"
+      }
+    }
+  },
+  "derived": {
+    "1.1": {
+      "total_capital_invested_rs": "2.8 total_assets_rs",
+      "owner_capital_rs": "2.8 row n liability_value_rs",
+      "loan_capital_rs": "2.8 row k liability_value_rs",
+      "monthly_operating_expenses_rs": "4.1 total_cost_per_month_rs",
+      "gross_profit_ratio": "4.3 gross_profit year1 / expected_sales year1 * 100",
+      "net_profit_ratio": "4.3 net_profit year1 / expected_sales year1 * 100",
+      "return_on_total_assets": "4.3 net_profit year1 / 2.8 total_assets_rs * 100",
+      "return_on_equity": "4.3 net_profit year1 / 2.8 owner_capital_rs * 100"
+    }
+  },
+  "checks": {
+    "hard": [
+      "row_cost: cost_rs = units * cost_per_unit_rs when all three present (4.1)",
+      "sum_2_7: total_monthly_wage_rs = sum of monthly_wage_rs",
+      "sum_2_8: total_assets_rs and total_liabilities_rs equal column sums",
+      "sum_2_9: group subtotals and total_rs equal sums",
+      "sum_3_1: total_sales_revenue_rs = sum of row revenues; row revenue = volume * price",
+      "sum_4_1: total_variable_cost_rs, total_fixed_cost_rs equal row sums; total_cost_per_month_rs = VC + FC",
+      "usp_4_1: usp_rs = 3.1 selling price",
+      "uvc_4_1: uvc_rs = total_variable_cost_rs / 3.1 total_sales_volume",
+      "con_4_1: con_rs = usp_rs - uvc_rs",
+      "uofbe_4_1: uofbe = total_fixed_cost_rs / con_rs",
+      "pl_4_3: in every column, gross_profit = expected_sales - variable_cost and net_profit = gross_profit - fixed_costs",
+      "funds_4_2: total_investment_rs = sum of the five source amounts",
+      "funds_vs_2_9: grant_rs = 2.9 g1 subtotal; further_personal_rs = g2 subtotal; further_loan_rs = g3 subtotal"
+    ],
+    "soft": [
+      "year1_4_3: year1 is about 12 * monthly (forms may differ, so soft)",
+      "balance_2_8: total_assets_rs close to total_liabilities_rs",
+      "growth_4_3: year2/year1 ratio is the same for sales, variable cost and net rows when growth is stated",
+      "outlier: robust IQR flag on cost/sales, net margin, uvc/usp across plans"
+    ]
+  }
+}

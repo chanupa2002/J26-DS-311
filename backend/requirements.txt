@@ -19,6 +19,8 @@ numpy==2.0.2
 pandas==2.2.3
 joblib==1.4.2
 scipy==1.14.1
+RapidFuzz==3.14.7
+python-docx
 
 # === evidence_trust (@Punsandali) ===
 
