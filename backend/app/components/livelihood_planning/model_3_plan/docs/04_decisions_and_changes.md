@@ -2,6 +2,8 @@
 
 ## Decisions
 
+- 2026-12-25: Implement local S1–S6 feasibility computations from observed clean plans and used financial values. Seed 42, bootstrap 1000, m=10, linear quartiles, leave-one-plan-out IQR fences; S2 pooled low-evidence fallback overrides the prompt's thin-group no-flag rule. CV is descriptive across plans; SUSTAIN volatility requires separate market inputs. Feasibility SQL is written but not applied or uploaded.
+
 - 2026-12-25: Upload only preflighted clean plans with plan_id upsert, observed layer, accepted check codes and read-back privacy verification. Keep acceptance notes local; report RLS/anon verification limits explicitly.
 
 - 2026-12-25: Calibrate S9 thresholds separately by category from cached cosine distributions; apply a pairwise RapidFuzz/cosine guard and report fallback categories for review. Canonicalise requires cached embeddings and makes no API calls.
