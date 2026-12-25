@@ -66,6 +66,19 @@ issue kind. Stable plan IDs and original file names are kept only in the private
 
 ## Commands
 
+Run `run_ingest upload` after masking and canonicalisation. It checks every clean
+JSON file before any write, then upserts plan_NNN files by plan_id into
+plan_documents. District is the explicit masking exception; private paths and
+PII patterns block the entire batch. Validation status and derived values stay
+in the clean document. Accepted-error check codes come from the private
+accepted_source_errors.csv; its free-text notes are never uploaded.
+Rows store district, sector, status, data_layer=observed, accepted check codes,
+and the document in data. The command reads back all rows using pagination
+and checks private fields, row count and duplicate IDs. Doctor checks remote
+row count against clean plan file count. RLS is reported as not_confirmed when
+the REST connection cannot inspect pg_catalog; anon reads are checked only
+when SUPABASE_ANON_KEY is configured. No schema changes are applied by upload.
+
 After masking, run `run_ingest canonicalise`. It reads only clean plan JSON.
 Variable costs, fixed costs, products and assets cluster separately using
 768-dimensional gemini-embedding-001 semantic-similarity embeddings, L2
