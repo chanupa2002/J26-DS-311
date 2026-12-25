@@ -4,12 +4,12 @@ Status values: planned, implemented, evaluated, not used. Nothing here has been 
 
 | ID | Method | Used in | Status |
 |---|---|---|---|
-| S1 | Per-unit values | M3.4, M3.8 | planned |
-| S2 | Robust range check (IQR) | M3.4, M3.8, M3.1 validate | planned |
-| S3 | Bootstrap interval for the median | M3.4 | planned |
-| S4 | Shrinkage for thin livelihoods | M3.4 | planned |
-| S5 | Price volatility | M3.6 | planned |
-| S6 | Financial formulas (from the form) | M3.6, M3.1 validate | planned |
+| S1 | Per-unit values | M3.4, M3.8 | implemented |
+| S2 | Robust range check (IQR) | M3.4, M3.8, M3.1 validate | implemented |
+| S3 | Bootstrap interval for the median | M3.4 | implemented |
+| S4 | Shrinkage for thin livelihoods | M3.4 | implemented |
+| S5 | CV computation (market volatility inputs pending) | M3.4 descriptive dispersion; M3.6 market inputs pending | implemented |
+| S6 | Financial formulas (from the form) | M3.6, M3.1 validate | implemented |
 | S7 | Monte Carlo profit interval (optional) | M3.6 | planned |
 | S8 | Retrieval scoring | M3.5 | planned |
 | S9 | Item-name matching (cosine, clustering) | M3.1 canonicalise | implemented |
@@ -19,6 +19,40 @@ Status values: planned, implemented, evaluated, not used. Nothing here has been 
 
 ## S1 Per-unit value
 x = plan figure / number of units. Lets small and large plans be compared.
+
+M3.4 computation: run from backend with the existing venv:
+`python -m app.components.livelihood_planning.model_3_plan.plan_stats.run_stats compute`.
+Inputs are observed clean plans only, including form-derived used values.
+Completed plans and values marked imputed, filled or peer_fill are excluded.
+Unit-variable-cost ranges omit multi-product plans. Contribution uses the stored
+derived used value; plan-level margins remain included for multi-product plans.
+Monthly profit and margins use 3.1 sales less 4.1 VC and FC, following S6.
+Setup uses the validator's 4.2 used total. Payback is null for non-positive profit.
+Output files are feasibility_ranges.json, plan_flags.json, stats_report.json
+under private data_local/stats/. No upload occurs during compute.
+
+Plan metrics group by sector (the available source grouping, rather than a
+separate inferred livelihood). Item values group by category and canonical name.
+Repeated item rows within a plan are averaged so n counts independent plans.
+Pooled category means and fences also weight plans equally.
+Quantiles use NumPy linear percentiles. Bootstrap B=1000, seed=42 reset for each
+group, resampling plans with replacement; median CI uses percentile 2.5/97.5.
+CV uses population sigma (ddof=0) divided by mean, null if mean is zero.
+These plan CVs describe cross-plan dispersion, not SUSTAIN temporal volatility;
+market-based S5 volatility remains uncomputed because only clean plans are read.
+Shrinkage m=10; store raw mean alongside the shrunk estimate for n>=5.
+For n<5, store n/status/shrunk estimate only. S2 takes precedence over the prompt's
+no-flags rule: thin groups can receive pooled low-evidence flags when at least
+five other plans are available. Every fence excludes all observations from the
+tested plan. If fewer than five other plans remain even when pooled, skip testing.
+Distance is measured beyond the violated fence in reference IQR units; zero-IQR
+flags have null distance and zero_iqr=true. Flags contain metric codes only.
+
+The SQL file sql/20261225_create_feasibility_ranges.sql is manual and unapplied.
+`run_stats upload-ranges` probes the table and upserts computed references by
+group_type/group_key/metric/sector. It is not called by compute. Officer edits use
+source=edited plus edited_by/edited_at. A later explicit recompute/upload replaces
+reference values; preserve officer edits externally before that manual operation.
 
 ## S2 Robust range check
 IQR = Q3 - Q1. Flag x if x < Q1 - 1.5*IQR or x > Q3 + 1.5*IQR.
