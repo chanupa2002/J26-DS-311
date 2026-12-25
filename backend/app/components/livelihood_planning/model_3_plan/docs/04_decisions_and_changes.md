@@ -2,6 +2,8 @@
 
 ## Decisions
 
+- 2026-12-25: Mask raw JSON locally using private_fields, with district as the sole section 1.2 exception. Preserve derived values and validation status; refuse pattern matches before saving the clean copy.
+
 - 2026-12-23: Derive the break-even block and used 4.2 total; keep typed values for comparison. Formula discrepancies are soft notes. Explicit plan/check acknowledgements in the private accepted-source-errors CSV move source failures to notes while preserving their numeric evidence.
 | Date | Decision | Reason |
 |---|---|---|

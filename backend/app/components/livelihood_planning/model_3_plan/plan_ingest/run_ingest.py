@@ -152,7 +152,9 @@ def _check_docx_raw() -> bool:
 
 
 def doctor() -> int:
+    from .mask import check_clean
     checks = [
+        _result("clean_json_private_fields", check_clean()),
         _check_packages(),
         _check_environment(),
         _check_supabase_key_role(),
@@ -173,6 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("docx-to-json")
     commands.add_parser("validate")
     commands.add_parser("report")
+    commands.add_parser("mask")
     accept = commands.add_parser("accept")
     accept.add_argument("--plan", required=True)
     accept.add_argument("--check", required=True)
@@ -255,6 +258,17 @@ def report_command() -> int:
 
 def main() -> int:
     args = build_parser().parse_args()
+    if args.command == "mask":
+        from .mask import mask_all
+        report = mask_all()
+        print("plans_read", report["plans_read"])
+        print("plans_saved", report["plans_saved"])
+        print("plans_refused", len(report["plans_refused"]))
+        for plan in report["plans_refused"]:
+            print(plan["plan_id"], *plan["patterns"])
+        for section, count in report["fields_removed_per_section"].items():
+            print(section, count)
+        return 0
     if args.command == "init":
         return init_workspace()
     if args.command == "doctor":

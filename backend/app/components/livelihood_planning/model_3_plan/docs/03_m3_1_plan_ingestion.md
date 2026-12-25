@@ -66,6 +66,17 @@ issue kind. Stable plan IDs and original file names are kept only in the private
 
 ## Commands
 
+Run `run_ingest mask` after validation to rebuild `data_local/json/`.
+The command removes the schema's private paths, retaining only district in
+section 1.2 (an explicit exception to the private-field list). It removes
+source-file metadata, preserves derived values, and joins validation status
+from the private validation report. All other sections remain intact.
+Existing clean files are deleted before rebuilding; raw files remain unchanged.
+Text is scanned locally for NIC, phone, long-number and email patterns.
+Money values are checked for 12-digit NIC-like numbers. Refused plans are
+not saved; mask_report.json contains counts and pattern codes only.
+Doctor checks all clean JSON files for remaining private paths, allowing district.
+
 Run from `backend/` with the existing virtual environment:
 
 ```powershell
