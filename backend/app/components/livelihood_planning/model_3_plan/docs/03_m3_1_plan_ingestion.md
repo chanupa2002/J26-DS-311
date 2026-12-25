@@ -66,6 +66,20 @@ issue kind. Stable plan IDs and original file names are kept only in the private
 
 ## Commands
 
+Masking originally removed whole private sections but left owner names in
+worker name cells and other sections' text. It now calls the shared
+model_3_plan/privacy.py rules after section removal and replaces full owner
+names, two consecutive name words and rare private name words with [NAME].
+Full addresses and rare address words become [ADDRESS]. Section 2.7's who cells
+are person-name cells and become [NAME]; adjacent activity/role and wage columns
+are preserved. Money, quantity and ratio fields are never rewritten.
+NIC/phone/account/Aswesuma/email matches refuse the plan, even if a name-cell
+redaction would hide them. The shared rules rescan each result before saving.
+mask_report.json records redaction counts by template field path and rule.
+Doctor includes clean_json_leak_scan; upload uses the same scan before writing
+and after reading rows back. The clean plan_documents rows are overwritten by
+plan_id after this scrub; no new SQL or KB upload is needed.
+
 Run `run_ingest upload` after masking and canonicalisation. It checks every clean
 JSON file before any write, then upserts plan_NNN files by plan_id into
 plan_documents. District is the explicit masking exception; private paths and

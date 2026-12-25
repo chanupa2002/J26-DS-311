@@ -2,6 +2,14 @@
 
 ## Decisions
 
+- 2026-12-26: Read-only provenance audit reconstructed the pre-scrub canonical labels in memory using raw item occurrences and cached vectors, reproducing 47 unique matched names. All 47 matched business-name words; 1 also matched owner-name words; 0 matched address words. Full owner-name matches: 0. Distinct matched words: 33; matches in the installed sklearn English stop-word list: 0 (this is not a general English dictionary). No API calls, uploads or data changes; only this audit note was added.
+
+- 2026-12-25: Names remained in other text after section-only masking. Move privacy rules to shared Model 3 code, scrub names/addresses and 2.7 person-name cells, preserve financial fields, reject remaining identifiers, and rescan all clean copies and Supabase read-back. Re-upload overwrites plan_documents by plan_id; SQL and KB upload are not run. Corpus frequencies use a stable pre-scrub section-masked baseline.
+
+- 2026-12-25: The first M3.3 leak rule refused 58% of chunks because common words were treated as private. Replace it with same-plan private-word matching and clean-corpus frequency <=2, district/calendar/number-word and installed English-stop-word exclusions, while always refusing full owner names, full addresses and identifiers. Refused chunks stay local; the private review CSV stores matches. Reuse cached vectors and add seed-42 ten-plan sanity checks.
+
+- 2026-12-25: Implement M3.3 with clean schema-selected section chunks, local raw-private-word checks before embeddings, RETRIEVAL_DOCUMENT vectors, task-specific hash caching and private counts-only reporting. Refused text is never saved or sent. SQL and optional upload are separate manual steps.
+
 - 2026-12-25: Implement local S1–S6 feasibility computations from observed clean plans and used financial values. Seed 42, bootstrap 1000, m=10, linear quartiles, leave-one-plan-out IQR fences; S2 pooled low-evidence fallback overrides the prompt's thin-group no-flag rule. CV is descriptive across plans; SUSTAIN volatility requires separate market inputs. Feasibility SQL is written but not applied or uploaded.
 
 - 2026-12-25: Upload only preflighted clean plans with plan_id upsert, observed layer, accepted check codes and read-back privacy verification. Keep acceptance notes local; report RLS/anon verification limits explicitly.

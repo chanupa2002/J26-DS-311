@@ -152,7 +152,7 @@ def _check_docx_raw() -> bool:
 
 
 def doctor() -> int:
-    from .mask import check_clean
+    from .mask import check_clean, check_leaks
     from .upload import database_checks
     try:
         count_ok = database_checks()["row_count_matches"]
@@ -161,6 +161,7 @@ def doctor() -> int:
     checks = [
         _result("plan_documents_row_count", count_ok),
         _result("clean_json_private_fields", check_clean()),
+        _result("clean_json_leak_scan", check_leaks()),
         _check_packages(),
         _check_environment(),
         _check_supabase_key_role(),
@@ -272,7 +273,7 @@ def main() -> int:
             result = upload_all()
             for failure in result["failures"]:
                 print(failure["plan_id"], *failure["patterns"])
-            for key in ("files_checked", "plans_checked", "rows_uploaded", "rows_in_table", "duplicates", "private_key_check", "uploaded_ids_present"):
+            for key in ("files_checked", "plans_checked", "rows_uploaded", "rows_in_table", "duplicates", "private_key_check", "uploaded_ids_present", "leak_hits"):
                 if key in result:
                     print(key, int(result[key]))
             if result["failures"] or not result["rows_uploaded"]:
@@ -280,7 +281,7 @@ def main() -> int:
             checks = database_checks()
             print("rls", checks["rls"])
             print("anon_read", checks["anon_read"])
-            return 0 if result["private_key_check"] and result["uploaded_ids_present"] else 1
+            return 0 if result["private_key_check"] and result["uploaded_ids_present"] and result["leak_hits"] == 0 else 1
         except Exception:
             print("upload_check_failed", 1)
             return 1
@@ -290,7 +291,15 @@ def main() -> int:
             print("canonical_private_paths 0")
             return 1
         try:
-            report, calls = canonicalise_all(cache_only=True)
+            from .mask import check_leaks
+            if not check_leaks():
+                print("clean_json_leak_scan", 0)
+                return 1
+            from ..privacy import load_profiles
+            fields = json.loads(config.TEMPLATE_SCHEMA_PATH.read_text(encoding="utf-8"))["private_fields"]
+            plans = [(p.stem, json.loads(p.read_text(encoding="utf-8"))) for p in config.JSON_DIR.glob("plan_*.json")]
+            profiles = load_profiles(config.JSON_RAW_DIR, fields, plans)
+            report, calls = canonicalise_all(privacy_profiles=profiles)
         except RuntimeError:
             print("embedding_failed 1")
             return 1

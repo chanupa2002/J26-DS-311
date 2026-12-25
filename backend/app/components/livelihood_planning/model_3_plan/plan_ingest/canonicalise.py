@@ -99,7 +99,7 @@ def choose_threshold(sweep, unique_count):
     return min(sweep, key=lambda row: (row["largest_cluster"], row["threshold"]))["threshold"], True
 
 
-def canonicalise_all(directory=None, cache_path=None, review_path=None, embed=None, cache_only=False):
+def canonicalise_all(directory=None, cache_path=None, review_path=None, embed=None, cache_only=False, privacy_profiles=None):
     directory = directory or config.JSON_DIR
     cache_path = cache_path or config.DATA_LOCAL_DIR / "embedding_cache.json"
     review_path = review_path or config.DATA_LOCAL_DIR / "item_clusters_review.csv"
@@ -187,8 +187,28 @@ def canonicalise_all(directory=None, cache_path=None, review_path=None, embed=No
             "guard_prevented_cluster_merges": len(guarded) - len(unguarded),
             "distribution": distribution, "sweep": sweep,
         }
+    redacted_fields, redacted_rules = Counter(), Counter()
+    if privacy_profiles is not None:
+        from ..privacy import scrub, scan_document
+        scrubbed = []
+        for path, plan in plans:
+            plan, fields, rules = scrub(plan, privacy_profiles[path.stem])
+            if scan_document(plan, privacy_profiles[path.stem]):
+                raise RuntimeError("canonical_privacy_failed")
+            redacted_fields.update(fields)
+            redacted_rules.update(rules)
+            scrubbed.append((path, plan))
+        plans = scrubbed
     for path, plan in plans:
         path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+    mask_report_path = directory / "mask_report.json"
+    if privacy_profiles is not None and mask_report_path.exists():
+        masked = json.loads(mask_report_path.read_text(encoding="utf-8"))
+        for key, counts in (("redactions_per_field", redacted_fields), ("redactions_per_rule", redacted_rules)):
+            combined = Counter(masked.get(key, {}))
+            combined.update(counts)
+            masked[key] = dict(combined)
+        mask_report_path.write_text(json.dumps(masked, indent=2), encoding="utf-8")
     cache_path.write_text(json.dumps(cache), encoding="utf-8")
     with review_path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=["category", "canonical_name", "member_names", "member_count", "cosine_min", "cosine_max"])
