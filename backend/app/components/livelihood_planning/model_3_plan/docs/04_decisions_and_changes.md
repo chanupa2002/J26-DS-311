@@ -2,6 +2,8 @@
 
 ## Decisions
 
+- 2026-12-26: Implement M3.5 exact in-memory search for 396 chunks with BM25, RRF and leave-one-plan-out same-sector-proxy evaluation. Keep pgvector/GIN indexes for scale. S8 is retrieval in the methods document; S7 Monte Carlo remains planned. Query patterns are scanned before cached/retried embeddings; final service failures degrade to keyword-only retrieval.
+
 - 2026-12-26: Read-only provenance audit reconstructed the pre-scrub canonical labels in memory using raw item occurrences and cached vectors, reproducing 47 unique matched names. All 47 matched business-name words; 1 also matched owner-name words; 0 matched address words. Full owner-name matches: 0. Distinct matched words: 33; matches in the installed sklearn English stop-word list: 0 (this is not a general English dictionary). No API calls, uploads or data changes; only this audit note was added.
 
 - 2026-12-25: Names remained in other text after section-only masking. Move privacy rules to shared Model 3 code, scrub names/addresses and 2.7 person-name cells, preserve financial fields, reject remaining identifiers, and rescan all clean copies and Supabase read-back. Re-upload overwrites plan_documents by plan_id; SQL and KB upload are not run. Corpus frequencies use a stable pre-scrub section-masked baseline.

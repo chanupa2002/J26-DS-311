@@ -25,6 +25,11 @@ Template-constrained, number-grounded retrieval-augmented generation:
 structured input, fixed template sections, hybrid retrieval, numbers computed by a financial engine, a grounding check that rejects numbers the engine did not produce, a range check that flags unusual figures, statistics for ranges, and an evaluation against a retrieval-only baseline.
 
 ## Sub-components
+
+M3.5 now provides PlanRetriever with exact cached in-memory cosine search, BM25,
+RRF and catchable failures. The separate plan_eval CLI runs leave-one-plan-out
+retrieval evaluation using same sector as a coarse relevance proxy. See
+06_m3_5_retriever.md for the interface, privacy limits, timing and settings.
 | # | Part | Input to output |
 |---|---|---|
 | M3.1 | Plan ingestion | Manually typed English DOCX to structured JSON |

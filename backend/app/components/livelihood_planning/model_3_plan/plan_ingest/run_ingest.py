@@ -158,7 +158,13 @@ def doctor() -> int:
         count_ok = database_checks()["row_count_matches"]
     except Exception:
         count_ok = False
+    try:
+        from ..retrieval import check_index_count
+        chunks_ok = check_index_count()
+    except Exception:
+        chunks_ok = False
     checks = [
+        _result("plan_chunks_row_count", chunks_ok),
         _result("plan_documents_row_count", count_ok),
         _result("clean_json_private_fields", check_clean()),
         _result("clean_json_leak_scan", check_leaks()),
