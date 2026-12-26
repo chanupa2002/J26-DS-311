@@ -1,6 +1,6 @@
 # 02 Statistical methods and equations
 
-Status values: planned, implemented, evaluated, not used. Nothing here has been evaluated yet.
+Status values: planned, implemented, evaluated, not used. S8 has a sector-proxy retrieval evaluation; this does not evaluate plan generation.
 
 | ID | Method | Used in | Status |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Status values: planned, implemented, evaluated, not used. Nothing here has been 
 | S5 | CV computation (market volatility inputs pending) | M3.4 descriptive dispersion; M3.6 market inputs pending | implemented |
 | S6 | Financial formulas (from the form) | M3.6, M3.1 validate | implemented |
 | S7 | Monte Carlo profit interval (optional) | M3.6 | planned |
-| S8 | Retrieval scoring | M3.5 | planned |
+| S8 | Retrieval scoring | M3.5 | implemented; sector-proxy evaluation |
 | S9 | Item-name matching (cosine, clustering) | M3.1 canonicalise | implemented |
 | S10 | Extraction accuracy | M3.1 | not used (manual transcription) |
 | S11 | Evaluation statistics | M3.11 | planned |
@@ -80,9 +80,18 @@ CV = sigma / mu, from the SUSTAIN market data per livelihood and district.
 Worked check from a sample plan: volume 500, USP 120, VC 17,500, FC 21,000. UVC = 35, CON = 85, UOFBE = 21,000/85 = 247.06, monthly net profit = 60,000 - 17,500 - 21,000 = 21,500.
 
 ## S7 Monte Carlo (optional)
+S7 remains planned. The retriever task called RRF S7, but in this methods
+document retrieval/RRF is S8; no Monte Carlo implementation is claimed.
 For b = 1..B (B = 1000): draw P_b, V_b, Q_b from triangular distributions built from the observed min, median and max. Profit_b = P_b*Q_b - (F + V_b*Q_b). Interval = 5th to 95th percentile. P(loss) = (1/B) * sum 1[Profit_b < 0].
 
 ## S8 Retrieval
+Implemented: exact cosine search over the 396 cached chunk rows, BM25 k1=1.5,
+b=0.75, RRF k=60, plan scores summed over top 30 fused chunks. Held-out plan
+chunks are removed before both dense and keyword ranking. Evaluation uses
+Hit@1/3/5 and MRR; 1000 query-bootstrap samples, seed 42, linear-percentile
+95% intervals; paired two-sided Wilcoxon reciprocal-rank comparisons when scipy
+is installed. Random baseline seed=42. Same-sector relevance is a coarse proxy,
+not an expert relevance label. See 06_m3_5_retriever.md for timing/fallback limits.
 cos(q, d) = (q . d) / (|q| |d|). Hybrid score by reciprocal rank fusion: RRF(d) = sum over rankings of 1 / (60 + rank). Quality: Hit@k and MRR = (1/N) * sum 1/rank_i.
 
 ## S9 Item-name matching (M3.1)
